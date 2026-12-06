@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roger Dale Noack · Memorial album</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;background:#f6f8f5;color:#24342d;font:17px/1.5 system-ui,sans-serif}
+  main{max-width:1150px;margin:auto;padding:clamp(24px,5vw,74px)}
+  h1{font:500 clamp(2.5rem,7vw,4.8rem)/1 Georgia,serif;margin:12px 0 18px}
+  header p{margin:0} .toolbar{display:flex;align-items:center;gap:18px;margin:25px 0;flex-wrap:wrap}
+  a{color:#225844} button{font:inherit;color:#225844;background:#fff;border:1px solid #b3c5b9;border-radius:8px;padding:8px 14px;cursor:pointer}
+  #photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:16px}
+  article{background:#fff;border:1px solid #d4dfd5;border-radius:12px;padding:12px}
+  article img{width:100%;aspect-ratio:1;object-fit:contain;display:block;background:#edf1eb;border-radius:5px;margin-bottom:12px}
+  article a:last-child{display:block;text-align:center;font-weight:650}
+</style>
+<main>
+  <header><p>In loving memory</p><h1>Roger Dale Noack</h1><p>Photos shared at Roger’s memorial. Open a photo to view it or tap Download to save a copy.</p></header>
+  <div class="toolbar"><button type="button" id="refresh">Refresh album</button>
+    <a href="https://github.com/nolan-raney/roger-noack-memorial-photos/releases/tag/photos">View download list</a>
+  </div>
+  <p id="status" role="status">Loading photos…</p>
+  <section id="photos" aria-label="Memorial photos"></section>
+</main>
+<script>
+  const status = document.querySelector('#status');
+  const photos = document.querySelector('#photos');
+  const refresh = document.querySelector('#refresh');
+  const assetsURL = 'https://api.github.com/repos/nolan-raney/roger-noack-memorial-photos/releases/470892664/assets';
+
+  async function load() {
+    refresh.disabled = true;
+    status.textContent = 'Loading photos…';
+    try {
+      const assets = [];
+      for (let page = 1; ; page++) {
+        const result = await fetch(assetsURL + '?per_page=100&page=' + page, {cache: 'reload'});
+        if (!result.ok) throw new Error('Album request failed');
+        const batch = await result.json();
+        assets.push(...batch.filter(item => /^memorial-[\w-]+\.jpg$/.test(item.name) && item.state === 'uploaded'));
+        if (batch.length < 100) break;
+      }
+      assets.sort((a, b) => b.name.localeCompare(a.name));
+      photos.replaceChildren(...assets.map(item => {
+        const card = document.createElement('article');
+        const link = document.createElement('a');
+        link.href = item.browser_download_url;
+        const image = document.createElement('img');
+        image.src = item.browser_download_url;
+        image.loading = 'lazy';
+        image.alt = 'Memorial photo from ' + new Date(item.created_at).toLocaleString();
+        link.append(image);
+        const download = link.cloneNode(false);
+        download.textContent = 'Download photo';
+        card.append(link, download);
+        return card;
+      }));
+      status.textContent = assets.length ? assets.length + (assets.length === 1 ? ' photo' : ' photos') : 'Photos will appear here as guests scan them.';
+    } catch {
+      status.textContent = 'The album couldn’t refresh. Use the download list above to access all photos.';
+    } finally {
+      refresh.disabled = false;
+    }
+  }
+  refresh.addEventListener('click', load);
+  load();
+</script>
+</html>
